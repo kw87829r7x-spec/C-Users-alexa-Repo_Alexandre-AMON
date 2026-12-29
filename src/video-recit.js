@@ -28,7 +28,8 @@ await p.addStyleTag({content:`#info,#bar,.maplibregl-control-container{display:n
 #v3 table{width:100%;border-collapse:collapse;font-size:20px;text-align:left}#v3 td{padding:5px 0;border-top:1px solid #d5ddd9}#v3 td+td{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .pk{font:600 13px system-ui;color:#1d2a26;background:#ffffffe6;border-radius:4px;padding:2px 7px;white-space:nowrap;transform-origin:50% 100%}
 .lab{transform-origin:50% 100%;background:#1d2a26;color:#fff;font:600 15px system-ui;padding:4px 9px;border-radius:5px;white-space:nowrap}`});
-const PH=Object.fromEntries(fs.readdirSync(process.env.PHOTOS).map(f=>[f.slice(0,4),'data:image/jpeg;base64,'+fs.readFileSync(path.join(process.env.PHOTOS,f)).toString('base64')]));
+// sans PHOTOS : animation seule
+const PH=!process.env.PHOTOS?null:Object.fromEntries(fs.readdirSync(process.env.PHOTOS).map(f=>[f.slice(0,4),'data:image/jpeg;base64,'+fs.readFileSync(path.join(process.env.PHOTOS,f)).toString('base64')]));
 const {pts:TEMPS,max:HRMAX}=JSON.parse(fs.readFileSync(process.env.TEMPS));
 // TRAJET : secondes de marche ; ARRETS : multiplicateur des pauses photo et bivouac
 const TRAJET=+(process.env.TRAJET||37),ARRETS=+(process.env.ARRETS||1);
@@ -55,7 +56,7 @@ await p.evaluate(async({PH,TEMPS,HRMAX,TRAJET,ARRETS})=>{window.EX=1.75;const CO
  const near=(x,y)=>P.reduce((a,q)=>Math.hypot((q[0]-x)*.71,q[1]-y)<Math.hypot((a[0]-x)*.71,a[1]-y)?q:a);
  const cor=near(COR[0],COR[1]),k1=days[0].b,k2=days[1].b;
  // k km, nom, h arrêt (s), s ralenti, z zoom, r rotation, ph photos [n°, légende, début, durée, plein écran]
- const W=[{k:0,n:'Die',h:.3,s:1.2,z:.3,r:20},
+ let W=[{k:0,n:'Die',h:.3,s:1.2,z:.3,r:20},
   {k:3.2,h:1.7,s:.5,z:.3,r:15,ph:[['1112','Départ avant l’aube',0,1.7]]},
   {k:10.2,h:1.7,s:.5,z:.3,r:-15,ph:[['1113','Sous les falaises',0,1.7]]},
   {k:14.6,h:1.7,s:.5,z:.2,r:15,ph:[['1115','La montée dans les éboulis',0,1.7]]},
@@ -67,6 +68,7 @@ await p.evaluate(async({PH,TEMPS,HRMAX,TRAJET,ARRETS})=>{window.EX=1.75;const CO
   {k:k2,n:'Bivouac',h:3.2,s:2,z:.75,r:80,nuit:1},
   {k:46.6,h:1.8,s:.5,z:.3,r:-15,ph:[['1152','Les épilobes',0,1.8]]},
   {k:cor[3],n:'Corrençon-en-Vercors',h:0,s:1,z:.25,r:-35},{k:T,n:'Villard-de-Lans',h:.6,s:1.5,z:.5,r:45}];
+ if(!PH){W=W.filter(w=>w.n);for(const w of W)delete w.ph;W[1].h=4.2;W[2].h=1.8}
  for(const w of W){w.h*=ARRETS;for(const q of w.ph||[]){q[2]*=ARRETS;q[3]*=ARRETS}}
  const labs=W.map(w=>{if(!w.n)return null;const e=document.createElement('div'),i=document.createElement('div');i.className='lab';i.textContent=w.n;e.append(i);const q=at(w.k);new maplibregl.Marker({element:e,anchor:'bottom',offset:[0,-16]}).setLngLat([q[0],q[1]]).addTo(map);return i});
  const ease=x=>x*x*x*(x*(6*x-15)+10),cl=x=>Math.min(1,Math.max(0,x)),F=60,ti=2.2,tz=2.8,TRAJ=TRAJET;
@@ -118,7 +120,7 @@ await p.evaluate(async({PH,TEMPS,HRMAX,TRAJET,ARRETS})=>{window.EX=1.75;const CO
   else if(t>=t5+1.6){const g=ease(cl((t-t5-1.8)/2.2));card=`<b>Traversée du Vercors</b><table><tr><td>Distance</td><td>${fmt(T*g)} km</td></tr><tr><td>Dénivelé</td><td>+${nf(2967*g)} m</td></tr><tr><td>Temps de marche</td><td>${nf(21*g)} h environ</td></tr><tr><td>Point culminant</td><td>${nf(2341*g)} m</td></tr><tr><td>Cœur maximum</td><td>${nf(HRMAX*g)} bpm</td></tr></table>`}
   const n1=stops[iN[0]],n2=stops[iN[1]],j=tr<n1.b?0:tr<n2.b?1:2,d=days[j];pos=Math.min(Math.max(k,d.a+(j?1e-6:0)),d.b-(j<2?1e-6:0));draw();
   // horloge : heure de la trace, et la nuit qui défile pendant les bivouacs
-  let H=lire(j,pos),nuit=false;[n1,n2].forEach((s,i)=>{if(tr>=s.a&&tr<s.b){nuit=true;const x=tr-s.a,A=jours[i][1],B=jours[i+1][0],m=i?0:3.5*ARRETS;const cou=A+(20.5-new Date((A+7200)*1000).getUTCHours()-new Date(A*1000).getUTCMinutes()/60)*3600;H=m?(x<m?A+(cou-A)*x/m:cou+(B-cou)*(x-m)/(s.h-m)):A+(B-A)*x/s.h;
+  let H=lire(j,pos),nuit=false;[n1,n2].forEach((s,i)=>{if(tr>=s.a&&tr<s.b){nuit=true;const x=tr-s.a,A=jours[i][1],B=jours[i+1][0],m=i||!PH?0:3.5*ARRETS;const cou=A+(20.5-new Date((A+7200)*1000).getUTCHours()-new Date(A*1000).getUTCMinutes()/60)*3600;H=m?(x<m?A+(cou-A)*x/m:cou+(B-cou)*(x-m)/(s.h-m)):A+(B-A)*x/s.h;
    if(x>=m)card=i?'<b>Nuit au bivouac</b>Près de la Tête de Cognaux · 1 625 m':'<b>Nuit à Pré Peyret</b>Première étape bouclée'}});
   const dt=new Date((H+7200)*1000),hh=dt.getUTCHours(),mm=dt.getUTCMinutes(),hf=hh+mm/60+dt.getUTCSeconds()/3600;
   const wide=Math.max(1-ease(cl((t-ti)/tz)),t>t5?ease(cl((t-t5)/3)):0),L=lerp(LUM,hf),M2=L.slice(0,3).map(v=>v+(255-v)*wide),st=L[3]*(1-wide);
